@@ -1,6 +1,7 @@
 # Local Codex and planning artifacts
 .superpowers/
 .worktrees/
+.expo-bootstrap*.log
 
 # Expo and Node
 node_modules/

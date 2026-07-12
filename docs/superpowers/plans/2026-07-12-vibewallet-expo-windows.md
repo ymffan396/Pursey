@@ -22,6 +22,8 @@
 
 ## File Structure
 
+All source paths in this plan are relative to the `VibeWallet/` application directory. Product and planning documents remain at the repository root.
+
 - `app/_layout.tsx`: providers, SQLite initialization and auth route guard.
 - `app/(auth)/index.tsx`: phone OTP and Apple login screen.
 - `app/(tabs)/index.tsx`: monthly receipt home.
@@ -61,7 +63,7 @@ Expected: FAIL because `src/core/theme.ts` does not exist.
 
 - [ ] **Step 3: Scaffold and implement the design foundation**
 
-Run `npx create-expo-app@latest . --template default@sdk-57`, then install `expo-router`, `expo-sqlite`, `expo-secure-store`, `expo-apple-authentication`, `@supabase/supabase-js`, `@tanstack/react-query`, `jest-expo`, and `@testing-library/react-native` with `npx expo install` where Expo provides the package. Implement:
+Run `npx create-expo-app@latest VibeWallet --template default@sdk-57`, then install `expo-router`, `expo-sqlite`, `expo-secure-store`, `expo-apple-authentication`, `@supabase/supabase-js`, `@tanstack/react-query`, `jest-expo`, and `@testing-library/react-native` with `npx expo install` where Expo provides the package. Implement:
 
 ```ts
 export const theme = {
