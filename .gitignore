@@ -1,0 +1,18 @@
+# Local Codex and planning artifacts
+.superpowers/
+.worktrees/
+
+# Expo and Node
+node_modules/
+.expo/
+dist/
+
+# Environment and credentials
+.env
+.env.*.local
+!*.example
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+.vscode/
