@@ -1,4 +1,7 @@
-import { moveCategoryToTarget } from '../src/features/ledger/category-ordering';
+import {
+  moveCategoryToIndex,
+  moveCategoryToTarget,
+} from '../src/features/ledger/category-ordering';
 import type { Category } from '../src/features/ledger/types';
 
 const categories = ['a', 'b', 'c'].map((id) => ({
@@ -25,5 +28,18 @@ describe('moveCategoryToTarget', () => {
   it('keeps the original array when no move can be made', () => {
     expect(moveCategoryToTarget(categories, 'a', 'a')).toBe(categories);
     expect(moveCategoryToTarget(categories, 'missing', 'b')).toBe(categories);
+  });
+});
+
+describe('moveCategoryToIndex', () => {
+  it('inserts a category at the requested index after removing it', () => {
+    expect(moveCategoryToIndex(categories, 'b', 0).map((item) => item.id))
+      .toEqual(['b', 'a', 'c']);
+    expect(moveCategoryToIndex(categories, 'b', 2).map((item) => item.id))
+      .toEqual(['a', 'c', 'b']);
+  });
+
+  it('keeps the original array when the category is missing', () => {
+    expect(moveCategoryToIndex(categories, 'missing', 1)).toBe(categories);
   });
 });
