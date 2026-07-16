@@ -46,10 +46,15 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(Math.max(v, lo), hi);
 }
 
-const categoryReorderTransition = LinearTransition.springify()
-  .damping(18)
-  .stiffness(180)
+const categoryReorderTransition = LinearTransition.duration(160)
   .reduceMotion(ReduceMotion.System);
+
+function sameCategoryOrder(left: Category[], right: Category[]): boolean {
+  return (
+    left.length === right.length &&
+    left.every((category, index) => category.id === right[index]?.id)
+  );
+}
 
 // ── Component ──────────────────────────────────────────────────────
 
@@ -65,8 +70,12 @@ export function CategoryGrid({
 }: Props) {
   const layouts = useRef<Map<string, ChipLayout>>(new Map());
   const [dragId, setDragId] = useState<string | null>(null);
+  const [previewCategories, setPreviewCategories] = useState<Category[] | null>(null);
   const dragOriginRef = useRef<ChipLayout | null>(null);
   const dragTargetIdRef = useRef<string | null>(null);
+  const previewCategoriesRef = useRef<Category[] | null>(null);
+  const initialCategoriesRef = useRef<Category[] | null>(null);
+  const displayedCategories = previewCategories ?? categories;
 
   const floatX = useSharedValue(0);
   const floatY = useSharedValue(0);
@@ -93,6 +102,9 @@ export function CategoryGrid({
       setDragId(id);
       dragOriginRef.current = layout;
       dragTargetIdRef.current = id;
+      initialCategoriesRef.current = categories;
+      previewCategoriesRef.current = categories;
+      setPreviewCategories(categories);
       floatX.value = layout.x;
       floatY.value = layout.y;
       floatW.value = layout.width;
@@ -129,23 +141,47 @@ export function CategoryGrid({
       });
 
       if (closestId && closestId !== dragTargetIdRef.current) {
-        const reordered = moveCategoryToTarget(categories, id, closestId);
-        if (reordered !== categories) onCategoriesChange(reordered);
+        const currentCategories = previewCategoriesRef.current ?? categories;
+        const reordered = moveCategoryToTarget(currentCategories, id, closestId);
+        if (reordered !== currentCategories) {
+          previewCategoriesRef.current = reordered;
+          setPreviewCategories(reordered);
+        }
         dragTargetIdRef.current = closestId;
       }
     },
-    [categories, floatX, floatY, onCategoriesChange],
+    [categories, floatX, floatY],
   );
 
   const onDragEnd = useCallback(
     () => {
+      const previewCategories = previewCategoriesRef.current;
+      const initialCategories = initialCategoriesRef.current;
+      if (
+        previewCategories &&
+        initialCategories &&
+        !sameCategoryOrder(previewCategories, initialCategories)
+      ) {
+        onCategoriesChange(previewCategories);
+      }
+      previewCategoriesRef.current = null;
+      initialCategoriesRef.current = null;
+      setPreviewCategories(null);
       floatVisible.value = 0;
       dragOriginRef.current = null;
       dragTargetIdRef.current = null;
       setDragId(null);
     },
-    [floatVisible],
+    [floatVisible, onCategoriesChange],
   );
+
+  useEffect(() => {
+    if (!editing) {
+      previewCategoriesRef.current = null;
+      initialCategoriesRef.current = null;
+      setPreviewCategories(null);
+    }
+  }, [editing]);
 
   const floatingStyle = useAnimatedStyle(() => ({
     position: 'absolute' as const,
@@ -162,11 +198,11 @@ export function CategoryGrid({
     shadowRadius: 8,
   }));
 
-  const draggedCat = dragId ? categories.find((c) => c.id === dragId) : undefined;
+  const draggedCat = dragId ? displayedCategories.find((c) => c.id === dragId) : undefined;
 
   return (
     <View style={styles.grid}>
-      {categories.map((cat) => (
+      {displayedCategories.map((cat) => (
         <Chip
           key={cat.id}
           category={cat}

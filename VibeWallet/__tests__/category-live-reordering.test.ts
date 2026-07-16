@@ -6,14 +6,15 @@ const source = readFileSync(
   'utf8',
 );
 
-describe('category live reordering', () => {
-  it('reorders during drag updates instead of only when the drag ends', () => {
-    expect(source).toContain('moveCategoryToTarget(categories, id, closestId)');
+describe('category drag reordering', () => {
+  it('reorders the internal preview during drag updates', () => {
+    expect(source).toContain('moveCategoryToTarget(currentCategories, id, closestId)');
+    expect(source).toContain('previewCategoriesRef.current = reordered');
     expect(source).toContain('dragTargetIdRef.current = closestId');
   });
 
-  it('uses a reduced-motion aware layout transition for displaced chips', () => {
-    expect(source).toContain('LinearTransition.springify()');
+  it('uses a reduced-motion aware non-bouncy transition for displaced chips', () => {
+    expect(source).toContain('LinearTransition.duration(160)');
     expect(source).toContain('reduceMotion(ReduceMotion.System)');
     expect(source).toContain('layout={categoryReorderTransition}');
   });
