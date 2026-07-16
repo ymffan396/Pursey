@@ -4,8 +4,10 @@ import { join } from 'path';
 const source = readFileSync(join(__dirname, '..', 'app', 'transaction.tsx'), 'utf8');
 
 describe('transaction editor category edit exit boundary', () => {
-  it('exits category editing when a touch starts outside the category section', () => {
-    expect(source).toContain('onTouchStart={() => setEditingCategories(false)}');
+  it('uses explicit outside interactions instead of dismissing on every page touch', () => {
+    expect(source).not.toContain('onTouchStart={() => setEditingCategories(false)}');
+    expect(source).toContain('onFocus={() => setEditingCategories(false)}');
+    expect(source).toContain('onPress={() => { setEditingCategories(false); setShowDatePicker');
   });
 
   it('keeps category interactions inside the edit boundary', () => {

@@ -80,6 +80,7 @@ export default function TransactionEditor() {
   }, [id]);
 
   async function handleSave() {
+    setEditingCategories(false);
     setError(null);
 
     const cents = parseAmountToCents(amountText);
@@ -120,6 +121,7 @@ export default function TransactionEditor() {
   }
 
   async function handleDelete() {
+    setEditingCategories(false);
     Alert.alert(
       '删除账单',
       '删除后不可恢复，确定要删除这条账单吗？',
@@ -222,11 +224,10 @@ export default function TransactionEditor() {
           <ScrollView
             contentContainerStyle={styles.container}
             scrollEnabled={!editingCategories}
-            onTouchStart={() => setEditingCategories(false)}
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => router.back()}>
+            <TouchableOpacity onPress={() => { setEditingCategories(false); router.back(); }}>
               <Text style={styles.cancelText}>取消</Text>
             </TouchableOpacity>
             <Text style={styles.headerTitle}>{isEditing ? '编辑账单' : '记一笔'}</Text>
@@ -279,6 +280,7 @@ export default function TransactionEditor() {
             style={styles.amountInput}
             value={amountText}
             onChangeText={(t) => { setAmountText(t); setError(null); }}
+            onFocus={() => setEditingCategories(false)}
             placeholder="0.00"
             placeholderTextColor={theme.colors.subtle}
             keyboardType="decimal-pad"
@@ -289,7 +291,7 @@ export default function TransactionEditor() {
           <Text style={styles.label}>日期</Text>
           <TouchableOpacity
             style={styles.dateInput}
-            onPress={() => setShowDatePicker((v) => !v)}
+            onPress={() => { setEditingCategories(false); setShowDatePicker((v) => !v); }}
           >
             <Text style={styles.dateText}>{formatDisplayDate(date)}</Text>
             <Text style={styles.dateArrow}>📅</Text>
@@ -313,6 +315,7 @@ export default function TransactionEditor() {
             style={styles.noteInput}
             value={note}
             onChangeText={setNote}
+            onFocus={() => setEditingCategories(false)}
             placeholder=" "
             placeholderTextColor={theme.colors.subtle}
             maxLength={200}
