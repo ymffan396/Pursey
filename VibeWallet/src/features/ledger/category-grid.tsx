@@ -15,7 +15,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { theme } from '../../core/theme';
-import { moveCategoryToTarget } from './category-ordering';
+import { moveCategoryToIndex } from './category-ordering';
 import type { Category } from './types';
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -46,7 +46,7 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(Math.max(v, lo), hi);
 }
 
-const categoryReorderTransition = LinearTransition.duration(160)
+const categoryReorderTransition = LinearTransition.duration(220)
   .reduceMotion(ReduceMotion.System);
 
 function sameCategoryOrder(left: Category[], right: Category[]): boolean {
@@ -72,9 +72,9 @@ export function CategoryGrid({
   const [dragId, setDragId] = useState<string | null>(null);
   const [previewCategories, setPreviewCategories] = useState<Category[] | null>(null);
   const dragOriginRef = useRef<ChipLayout | null>(null);
-  const dragTargetIdRef = useRef<string | null>(null);
+  const dragBaseCategoriesRef = useRef<Category[] | null>(null);
+  const dragBaseLayoutsRef = useRef<Map<string, ChipLayout>>(new Map());
   const previewCategoriesRef = useRef<Category[] | null>(null);
-  const initialCategoriesRef = useRef<Category[] | null>(null);
   const displayedCategories = previewCategories ?? categories;
 
   const floatX = useSharedValue(0);
@@ -101,8 +101,8 @@ export function CategoryGrid({
       if (!layout) return;
       setDragId(id);
       dragOriginRef.current = layout;
-      dragTargetIdRef.current = id;
-      initialCategoriesRef.current = categories;
+      dragBaseCategoriesRef.current = categories;
+      dragBaseLayoutsRef.current = new Map(layouts.current);
       previewCategoriesRef.current = categories;
       setPreviewCategories(categories);
       floatX.value = layout.x;
@@ -112,7 +112,7 @@ export function CategoryGrid({
       floatVisible.value = 1;
       if (!editing) onEditingChange(true);
     },
-    [editing, onEditingChange, floatX, floatY, floatW, floatH, floatVisible],
+    [categories, editing, onEditingChange, floatX, floatY, floatW, floatH, floatVisible],
   );
 
   const onDragUpdate = useCallback(
@@ -124,64 +124,65 @@ export function CategoryGrid({
 
       const dragCenterX = layout.x + dx + layout.width / 2;
       const dragCenterY = layout.y + dy + layout.height / 2;
-      let closestId: string | null = null;
-      let closestDistance = Infinity;
+      const dragBaseCategories = dragBaseCategoriesRef.current;
+      const stableLayouts = dragBaseLayoutsRef.current;
+      if (!dragBaseCategories) return;
 
-      layouts.current.forEach((otherLayout, otherId) => {
-        if (otherId === id) return;
-        const distance = Math.hypot(
-          dragCenterX - otherLayout.centerX,
-          dragCenterY - otherLayout.centerY,
+      const rowMajorCategories = dragBaseCategories
+        .map((category, index) => ({ category, index, layout: stableLayouts.get(category.id) }))
+        .filter((entry): entry is { category: Category; index: number; layout: ChipLayout } => Boolean(entry.layout))
+        .sort(
+          (left, right) =>
+            left.layout.centerY - right.layout.centerY || left.layout.centerX - right.layout.centerX,
         );
-        const targetRadius = Math.max(otherLayout.width, otherLayout.height) / 2;
-        if (distance <= targetRadius && distance < closestDistance) {
-          closestDistance = distance;
-          closestId = otherId;
-        }
+      const staticCategories = rowMajorCategories.filter(({ category }) => category.id !== id);
+      let insertionIndex = 0;
+
+      staticCategories.forEach(({ layout }) => {
+        const isAfterStaticCenter =
+          dragCenterY > layout.centerY ||
+          (dragCenterY === layout.centerY && dragCenterX > layout.centerX);
+        if (isAfterStaticCenter) insertionIndex += 1;
       });
 
-      if (closestId && closestId !== dragTargetIdRef.current) {
-        const currentCategories = previewCategoriesRef.current ?? categories;
-        const reordered = moveCategoryToTarget(currentCategories, id, closestId);
-        if (reordered !== currentCategories) {
-          previewCategoriesRef.current = reordered;
-          setPreviewCategories(reordered);
-        }
-        dragTargetIdRef.current = closestId;
+      const preview = moveCategoryToIndex(dragBaseCategories, id, insertionIndex);
+      if (!sameCategoryOrder(preview, previewCategoriesRef.current ?? dragBaseCategories)) {
+        previewCategoriesRef.current = preview;
+        setPreviewCategories(preview);
       }
     },
-    [categories, floatX, floatY],
+    [floatX, floatY],
   );
+
+  const clearDrag = useCallback(() => {
+    previewCategoriesRef.current = null;
+    dragBaseCategoriesRef.current = null;
+    dragBaseLayoutsRef.current = new Map();
+    setPreviewCategories(null);
+    floatVisible.value = 0;
+    dragOriginRef.current = null;
+    setDragId(null);
+  }, [floatVisible]);
 
   const onDragEnd = useCallback(
     () => {
       const previewCategories = previewCategoriesRef.current;
-      const initialCategories = initialCategoriesRef.current;
+      const dragBaseCategories = dragBaseCategoriesRef.current;
       if (
         previewCategories &&
-        initialCategories &&
-        !sameCategoryOrder(previewCategories, initialCategories)
+        dragBaseCategories &&
+        !sameCategoryOrder(previewCategories, dragBaseCategories)
       ) {
         onCategoriesChange(previewCategories);
       }
-      previewCategoriesRef.current = null;
-      initialCategoriesRef.current = null;
-      setPreviewCategories(null);
-      floatVisible.value = 0;
-      dragOriginRef.current = null;
-      dragTargetIdRef.current = null;
-      setDragId(null);
+      clearDrag();
     },
-    [floatVisible, onCategoriesChange],
+    [clearDrag, onCategoriesChange],
   );
 
-  useEffect(() => {
-    if (!editing) {
-      previewCategoriesRef.current = null;
-      initialCategoriesRef.current = null;
-      setPreviewCategories(null);
-    }
-  }, [editing]);
+  const onDragCancel = useCallback(() => {
+    clearDrag();
+  }, [clearDrag]);
 
   const floatingStyle = useAnimatedStyle(() => ({
     position: 'absolute' as const,
@@ -216,6 +217,7 @@ export function CategoryGrid({
           onDragStart={() => onDragStart(cat.id)}
           onDragUpdate={(dx, dy) => onDragUpdate(cat.id, dx, dy)}
           onDragEnd={() => onDragEnd()}
+          onDragCancel={onDragCancel}
         />
       ))}
 
@@ -251,6 +253,7 @@ function Chip({
   onDragStart,
   onDragUpdate,
   onDragEnd,
+  onDragCancel,
 }: {
   category: Category;
   isSelected: boolean;
@@ -262,7 +265,8 @@ function Chip({
   onLayout: (e: LayoutChangeEvent) => void;
   onDragStart: () => void;
   onDragUpdate: (dx: number, dy: number) => void;
-  onDragEnd: (dx: number, dy: number) => void;
+  onDragEnd: () => void;
+  onDragCancel: () => void;
 }) {
   const reduceMotion = useReducedMotion();
   const rotation = useSharedValue(0);
@@ -301,14 +305,11 @@ function Chip({
 
   const pan = Gesture.Pan()
     .activateAfterLongPress(400)
-    .onStart(() => {
-      runOnJS(onDragStart)();
-    })
-    .onUpdate((e) => {
-      runOnJS(onDragUpdate)(e.translationX, e.translationY);
-    })
-    .onEnd((e) => {
-      runOnJS(onDragEnd)(e.translationX, e.translationY);
+    .onStart(() => runOnJS(onDragStart)())
+    .onUpdate((event) => runOnJS(onDragUpdate)(event.translationX, event.translationY))
+    .onEnd(() => runOnJS(onDragEnd)())
+    .onFinalize((_event, success) => {
+      if (!success) runOnJS(onDragCancel)();
     });
 
   // Simultaneous: tap always works; pan activates only after 400ms long press
@@ -392,7 +393,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.action,
   },
   chipDragging: {
-    opacity: 0.35,
+    opacity: 0,
   },
   chipText: {
     fontSize: 13,
