@@ -3,6 +3,8 @@ import { View, Text, Pressable, TouchableOpacity, StyleSheet, LayoutChangeEvent 
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
+  LinearTransition,
+  ReduceMotion,
   useSharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -13,6 +15,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { theme } from '../../core/theme';
+import { moveCategoryToTarget } from './category-ordering';
 import type { Category } from './types';
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -43,6 +46,11 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(Math.max(v, lo), hi);
 }
 
+const categoryReorderTransition = LinearTransition.springify()
+  .damping(18)
+  .stiffness(180)
+  .reduceMotion(ReduceMotion.System);
+
 // ── Component ──────────────────────────────────────────────────────
 
 export function CategoryGrid({
@@ -57,6 +65,8 @@ export function CategoryGrid({
 }: Props) {
   const layouts = useRef<Map<string, ChipLayout>>(new Map());
   const [dragId, setDragId] = useState<string | null>(null);
+  const dragOriginRef = useRef<ChipLayout | null>(null);
+  const dragTargetIdRef = useRef<string | null>(null);
 
   const floatX = useSharedValue(0);
   const floatY = useSharedValue(0);
@@ -81,6 +91,8 @@ export function CategoryGrid({
       const layout = layouts.current.get(id);
       if (!layout) return;
       setDragId(id);
+      dragOriginRef.current = layout;
+      dragTargetIdRef.current = id;
       floatX.value = layout.x;
       floatY.value = layout.y;
       floatW.value = layout.width;
@@ -93,49 +105,46 @@ export function CategoryGrid({
 
   const onDragUpdate = useCallback(
     (id: string, dx: number, dy: number) => {
-      const layout = layouts.current.get(id);
+      const layout = dragOriginRef.current;
       if (!layout) return;
       floatX.value = clamp(layout.x + dx, -20, 1000);
       floatY.value = clamp(layout.y + dy, -20, 2000);
-    },
-    [floatX, floatY],
-  );
 
-  const onDragEnd = useCallback(
-    (id: string, dx: number, dy: number) => {
-      const layout = layouts.current.get(id);
-      if (!layout) return;
-
-      const dropCX = layout.x + dx + layout.width / 2;
-      const dropCY = layout.y + dy + layout.height / 2;
-
+      const dragCenterX = layout.x + dx + layout.width / 2;
+      const dragCenterY = layout.y + dy + layout.height / 2;
       let closestId: string | null = null;
-      let closestDist = Infinity;
-      layouts.current.forEach((l, otherId) => {
+      let closestDistance = Infinity;
+
+      layouts.current.forEach((otherLayout, otherId) => {
         if (otherId === id) return;
-        const dist = Math.hypot(dropCX - l.centerX, dropCY - l.centerY);
-        if (dist < closestDist) {
-          closestDist = dist;
+        const distance = Math.hypot(
+          dragCenterX - otherLayout.centerX,
+          dragCenterY - otherLayout.centerY,
+        );
+        const targetRadius = Math.max(otherLayout.width, otherLayout.height) / 2;
+        if (distance <= targetRadius && distance < closestDistance) {
+          closestDistance = distance;
           closestId = otherId;
         }
       });
 
-      const fromIdx = categories.findIndex((c) => c.id === id);
-      if (fromIdx >= 0) {
-        let toIdx = closestId ? categories.findIndex((c) => c.id === closestId) : fromIdx;
-        if (toIdx < 0) toIdx = fromIdx;
-        if (fromIdx !== toIdx) {
-          const reordered = [...categories];
-          const [removed] = reordered.splice(fromIdx, 1);
-          reordered.splice(toIdx, 0, removed);
-          onCategoriesChange(reordered);
-        }
+      if (closestId && closestId !== dragTargetIdRef.current) {
+        const reordered = moveCategoryToTarget(categories, id, closestId);
+        if (reordered !== categories) onCategoriesChange(reordered);
+        dragTargetIdRef.current = closestId;
       }
+    },
+    [categories, floatX, floatY, onCategoriesChange],
+  );
 
+  const onDragEnd = useCallback(
+    () => {
       floatVisible.value = 0;
+      dragOriginRef.current = null;
+      dragTargetIdRef.current = null;
       setDragId(null);
     },
-    [categories, onCategoriesChange, floatVisible],
+    [floatVisible],
   );
 
   const floatingStyle = useAnimatedStyle(() => ({
@@ -146,7 +155,6 @@ export function CategoryGrid({
     height: floatH.value,
     zIndex: 999,
     opacity: floatVisible.value,
-    transform: [{ scale: 1.06 }],
     elevation: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -171,7 +179,7 @@ export function CategoryGrid({
           onLayout={(e) => measureChip(cat.id, e)}
           onDragStart={() => onDragStart(cat.id)}
           onDragUpdate={(dx, dy) => onDragUpdate(cat.id, dx, dy)}
-          onDragEnd={(dx, dy) => onDragEnd(cat.id, dx, dy)}
+          onDragEnd={() => onDragEnd()}
         />
       ))}
 
@@ -294,7 +302,8 @@ function Chip({
 
   return (
     <GestureDetector gesture={editGesture}>
-      <Animated.View
+          <Animated.View
+            layout={categoryReorderTransition}
             style={[styles.chip, jiggleStyle, isSelected && styles.chipSelected, isDragging && styles.chipDragging]}
         onLayout={onLayout}
       >
