@@ -217,10 +217,14 @@ export default function TransactionEditor() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
+      <View
+        style={styles.editDismissBoundary}
+        onTouchEnd={() => setEditingCategories(false)}
       >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
           <ScrollView
             contentContainerStyle={styles.container}
             scrollEnabled={!editingCategories}
@@ -255,7 +259,10 @@ export default function TransactionEditor() {
           </View>
 
           {/* Category Picker */}
-          <View onTouchStart={(event) => event.stopPropagation()}>
+          <View
+            onTouchStart={(event) => event.stopPropagation()}
+            onTouchEnd={(event) => event.stopPropagation()}
+          >
             <Text style={styles.label}>
             分类
             {editingCategories && (
@@ -351,7 +358,8 @@ export default function TransactionEditor() {
 
           <View style={{ height: 40 }} />
         </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </View>
 
       {/* Category Management Modal */}
       <Modal
@@ -444,6 +452,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.page,
+  },
+  editDismissBoundary: {
+    flex: 1,
   },
   centered: {
     flex: 1,

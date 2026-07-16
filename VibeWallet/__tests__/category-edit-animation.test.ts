@@ -18,4 +18,9 @@ describe('category edit animation', () => {
     expect(source).toContain('cancelAnimation(rotation)');
     expect(source).toContain('rotation.value = withTiming(0');
   });
+
+  it('limits drag recognition to the pill body so the hide badge remains a hide-only control', () => {
+    expect(source).toContain('style={[styles.chip, styles.chipDragTarget');
+    expect(source).toContain('zIndex: 1,');
+  });
 });

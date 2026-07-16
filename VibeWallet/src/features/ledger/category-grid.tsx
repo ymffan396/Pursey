@@ -338,30 +338,35 @@ function Chip({
   // ── Edit mode: GestureDetector with Pan + Tap ─────────────────
 
   return (
-    <GestureDetector gesture={editGesture}>
-          <Animated.View
-            layout={categoryReorderTransition}
-            style={[styles.chip, jiggleStyle, isSelected && styles.chipSelected, isDragging && styles.chipDragging]}
-        onLayout={onLayout}
-      >
-        <Text
-          style={[styles.chipText, isSelected && styles.chipTextSelected]}
-          numberOfLines={1}
+    <Animated.View
+      layout={categoryReorderTransition}
+      style={[styles.chipContainer, jiggleStyle, isDragging && styles.chipDragging]}
+      onLayout={onLayout}
+    >
+      <GestureDetector gesture={editGesture}>
+        <View
+          collapsable={false}
+          style={[styles.chip, styles.chipDragTarget, isSelected && styles.chipSelected]}
         >
-          {category.name}
-        </Text>
-
-        {!isDragging && (
-          <TouchableOpacity
-            style={styles.hideBadge}
-            onPress={onHide}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          <Text
+            style={[styles.chipText, isSelected && styles.chipTextSelected]}
+            numberOfLines={1}
           >
-            <Text style={styles.hideBadgeText}>×</Text>
-          </TouchableOpacity>
-        )}
-      </Animated.View>
-    </GestureDetector>
+            {category.name}
+          </Text>
+        </View>
+      </GestureDetector>
+
+      {!isDragging && (
+        <TouchableOpacity
+          style={styles.hideBadge}
+          onPress={onHide}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Text style={styles.hideBadgeText}>×</Text>
+        </TouchableOpacity>
+      )}
+    </Animated.View>
   );
 }
 
@@ -376,6 +381,9 @@ const styles = StyleSheet.create({
     gap: 8,
     position: 'relative',
   },
+  chipContainer: {
+    position: 'relative',
+  },
   chip: {
     position: 'relative',
     paddingHorizontal: 16,
@@ -387,6 +395,9 @@ const styles = StyleSheet.create({
     minHeight: CHIP_HEIGHT,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  chipDragTarget: {
+    alignSelf: 'flex-start',
   },
   chipSelected: {
     backgroundColor: theme.colors.action,
@@ -413,6 +424,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#E53935',
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 1,
+    elevation: 1,
   },
   hideBadgeText: {
     color: '#FFFFFF',
