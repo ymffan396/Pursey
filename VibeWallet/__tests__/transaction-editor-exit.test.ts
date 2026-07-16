@@ -1,0 +1,19 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+const source = readFileSync(join(__dirname, '..', 'app', 'transaction.tsx'), 'utf8');
+
+describe('transaction editor category edit exit boundary', () => {
+  it('exits category editing when a touch starts outside the category section', () => {
+    expect(source).toContain('onTouchStart={() => setEditingCategories(false)}');
+  });
+
+  it('keeps category interactions inside the edit boundary', () => {
+    expect(source).toContain('onTouchStart={(event) => event.stopPropagation()}');
+  });
+
+  it('exits edit mode before switching transaction type', () => {
+    expect(source).toContain("onPress={() => { setEditingCategories(false); setType('expense'); }}");
+    expect(source).toContain("onPress={() => { setEditingCategories(false); setType('income'); }}");
+  });
+});
