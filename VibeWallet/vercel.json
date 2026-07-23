@@ -1,0 +1,8 @@
+{
+  "outputDirectory": "dist",
+  "installCommand": "",
+  "buildCommand": "",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
