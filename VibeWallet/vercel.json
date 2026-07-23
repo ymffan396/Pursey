@@ -1,8 +1,8 @@
 {
   "outputDirectory": "dist",
   "installCommand": "echo 'skip install'",
-  "buildCommand": "echo 'static site pre-built'",
+  "buildCommand": "echo === dist contents === && ls -la dist/ && echo === dist OK ===",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!_expo/|assets/|favicon\\.ico).*)", "destination": "/index.html" }
   ]
 }
